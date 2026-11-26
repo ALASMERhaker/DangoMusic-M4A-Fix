@@ -1,0 +1,48 @@
+name: Build Dango Music (Fabric 1.21.11)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '*.zip'
+      - '.github/workflows/build-fabric-1.21.11.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Unpack the source zip
+        run: |
+          ZIP=$(ls ./*.zip | head -n 1)
+          echo "Using $ZIP"
+          mkdir -p unpacked
+          unzip -q "$ZIP" -d unpacked
+          SRC=$(dirname "$(find unpacked -maxdepth 3 -name gradlew -path '*/modern/*' | head -n 1)")
+          echo "Gradle project: $SRC"
+          test -f "$SRC/gradlew"
+          echo "SRC=$SRC" >> "$GITHUB_ENV"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Fabric 1.21.11 JAR
+        run: |
+          cd "$SRC"
+          chmod +x gradlew
+          ./gradlew :1.21.11-fabric:remapJar --no-daemon
+
+      - name: Upload mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: DangoMusic-1.21.11-fabric-local-music
+          path: ${{ env.SRC }}/versions/1.21.11-fabric/build/libs/*fabric.jar
+          if-no-files-found: error
